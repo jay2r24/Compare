@@ -12,12 +12,12 @@ export const compareHtmlDocuments = async (leftHtml, rightHtml) => {
     console.log(`Left document: ${leftSegments.length} segments`);
     console.log(`Right document: ${rightSegments.length} segments`);
     
-    // Create mutual diff that shows all changes in both documents
-    const mutualDiff = createMutualDiff(leftSegments, rightSegments);
+    // Create diff that preserves original formatting
+    const mutualDiff = createPreservingDiff(leftSegments, rightSegments);
     
-    // Generate highlighted versions for both documents
-    const leftDiffs = generateMutualHighlighting(mutualDiff.leftResult, 'left');
-    const rightDiffs = generateMutualHighlighting(mutualDiff.rightResult, 'right');
+    // Generate highlighted version only for modified document, preserve original
+    const leftDiffs = generateOriginalPreservation(mutualDiff.leftResult);
+    const rightDiffs = generateModifiedHighlighting(mutualDiff.rightResult, rightHtml);
     
     // Calculate summary statistics
     const summary = calculateMutualSummary(mutualDiff);
@@ -104,8 +104,8 @@ function getElementType(element) {
   return 'text';
 }
 
-// Create mutual diff that shows all changes in both documents
-function createMutualDiff(leftSegments, rightSegments) {
+// Create diff that preserves original formatting in modified document
+function createPreservingDiff(leftSegments, rightSegments) {
   const leftResult = [];
   const rightResult = [];
   const dmp = new DiffMatchPatch();
@@ -123,7 +123,8 @@ function createMutualDiff(leftSegments, rightSegments) {
         ...rightSegment,
         operation: 'added',
         changeType: 'structural_add',
-        highlighted: true
+        highlighted: true,
+        preserveOriginalFormat: true
       });
       leftResult.push({
         type: 'placeholder',
@@ -146,9 +147,10 @@ function createMutualDiff(leftSegments, rightSegments) {
         type: 'placeholder',
         operation: 'placeholder_remove',
         text: `[Content removed: ${leftSegment.text.substring(0, 50)}...]`,
-        html: createPlaceholder('removed', leftSegment),
+        html: createInlineRemovalMarker(leftSegment),
         highlighted: true,
-        changeType: 'structural_remove'
+        changeType: 'structural_remove',
+        preserveOriginalFormat: true
       });
       leftIndex++;
     } else if (leftSegment.text === rightSegment.text && leftSegment.tagName === rightSegment.tagName) {
@@ -156,12 +158,14 @@ function createMutualDiff(leftSegments, rightSegments) {
       leftResult.push({
         ...leftSegment,
         operation: 'unchanged',
-        highlighted: false
+        highlighted: false,
+        preserveOriginalFormat: true
       });
       rightResult.push({
         ...rightSegment,
         operation: 'unchanged',
-        highlighted: false
+        highlighted: false,
+        preserveOriginalFormat: true
       });
       leftIndex++;
       rightIndex++;
@@ -182,15 +186,15 @@ function createMutualDiff(leftSegments, rightSegments) {
           ...rightSegment,
           operation: 'format_changed',
           highlighted: true,
-          changeType: 'formatting'
+          changeType: 'formatting',
+          preserveOriginalFormat: true
         });
       } else {
-        // Text content differs - create word-level highlighting
-        const leftHighlighted = applyWordLevelHighlighting(leftSegment, textDiff, 'left');
-        const rightHighlighted = applyWordLevelHighlighting(rightSegment, textDiff, 'right');
+        // Text content differs - only highlight in modified document
+        const rightHighlighted = applyWordLevelHighlightingPreserving(rightSegment, textDiff);
         
         leftResult.push({
-          ...leftHighlighted,
+          ...leftSegment,
           operation: 'modified',
           highlighted: true,
           changeType: 'content'
@@ -199,7 +203,8 @@ function createMutualDiff(leftSegments, rightSegments) {
           ...rightHighlighted,
           operation: 'modified',
           highlighted: true,
-          changeType: 'content'
+          changeType: 'content',
+          preserveOriginalFormat: true
         });
       }
       
@@ -211,18 +216,24 @@ function createMutualDiff(leftSegments, rightSegments) {
   return { leftResult, rightResult };
 }
 
-// Apply word-level highlighting within segments
-function applyWordLevelHighlighting(segment, textDiff, side) {
+// Apply word-level highlighting while preserving original formatting
+function applyWordLevelHighlightingPreserving(segment, textDiff) {
   const parser = new DOMParser();
-  const doc = parser.parseFromString(`<div>${segment.html}</div>`, 'text/html');
-  const element = doc.querySelector(segment.tagName);
+  const doc = parser.parseFromString(segment.html, 'text/html');
+  const element = doc.body.firstElementChild;
   
   if (!element) return segment;
   
-  // Clear existing content
+  // Preserve all original attributes and styling
+  const originalAttributes = {};
+  for (let attr of element.attributes) {
+    originalAttributes[attr.name] = attr.value;
+  }
+  
+  // Apply diff highlighting while preserving structure
+  const originalText = element.textContent;
   element.innerHTML = '';
   
-  // Apply diff highlighting
   textDiff.forEach(([operation, text]) => {
     if (!text) return;
     
@@ -234,14 +245,32 @@ function applyWordLevelHighlighting(segment, textDiff, side) {
       element.appendChild(span);
     } else if (operation === DiffMatchPatch.DIFF_INSERT) {
       // Added text - show in both documents
-      span.className = 'git-inline-added';
+      span.style.backgroundColor = '#fef3c7';
+      span.style.color = '#92400e';
+      span.style.padding = '1px 3px';
+      span.style.borderRadius = '2px';
+      span.style.fontWeight = 'inherit';
+      span.style.fontSize = 'inherit';
+      span.style.fontFamily = 'inherit';
       element.appendChild(span);
     } else if (operation === DiffMatchPatch.DIFF_DELETE) {
       // Removed text - show in both documents
-      span.className = 'git-inline-removed';
+      span.style.backgroundColor = '#fecaca';
+      span.style.color = '#991b1b';
+      span.style.padding = '1px 3px';
+      span.style.borderRadius = '2px';
+      span.style.textDecoration = 'line-through';
+      span.style.fontWeight = 'inherit';
+      span.style.fontSize = 'inherit';
+      span.style.fontFamily = 'inherit';
       element.appendChild(span);
     }
   });
+  
+  // Restore all original attributes
+  for (let [name, value] of Object.entries(originalAttributes)) {
+    element.setAttribute(name, value);
+  }
   
   return {
     ...segment,
@@ -250,7 +279,13 @@ function applyWordLevelHighlighting(segment, textDiff, side) {
   };
 }
 
-// Create placeholder for structural changes
+// Create inline removal marker that preserves document flow
+function createInlineRemovalMarker(originalSegment) {
+  // Create a subtle inline marker for removed content
+  return `<span style="background-color: #fecaca; color: #991b1b; padding: 1px 4px; border-radius: 2px; font-size: 0.8em; text-decoration: line-through; opacity: 0.7;">[Removed: ${originalSegment.text.substring(0, 30)}${originalSegment.text.length > 30 ? '...' : ''}]</span>`;
+}
+
+// Create placeholder for structural changes (only for original document)
 function createPlaceholder(type, originalSegment) {
   const className = type === 'added' ? 'placeholder-added' : 'placeholder-removed';
   const icon = type === 'added' ? '➕' : '➖';
@@ -263,36 +298,47 @@ function createPlaceholder(type, originalSegment) {
   </div>`;
 }
 
-// Generate mutual highlighting for both documents
-function generateMutualHighlighting(segments, side) {
+// Generate highlighting that preserves original document
+function generateOriginalPreservation(segments) {
   return segments.map(segment => {
-    let html = segment.html;
+    // Original document shows placeholders for additions, unchanged content as-is
+    return {
+      content: segment.html,
+      type: segment.operation || 'unchanged'
+    };
+  });
+}
+
+// Generate highlighting only for modified document while preserving its formatting
+function generateModifiedHighlighting(segments, originalHtml) {
+  return segments.map(segment => {
     
-    if (!segment.highlighted) {
-      // Unchanged content - return as-is
+    if (!segment.highlighted || segment.operation === 'unchanged') {
+      // Unchanged content - return exactly as-is with original formatting
       return {
-        content: html,
+        content: segment.html,
         type: 'unchanged'
       };
     }
     
-    // Apply highlighting based on operation
+    let html = segment.html;
+    
+    // Apply minimal highlighting that preserves original formatting
     switch (segment.operation) {
       case 'added':
-        html = wrapWithHighlight(html, 'git-line-added');
+        // Light yellow background for added content
+        html = addInlineHighlight(html, 'background-color: #fef3c7; border-left: 3px solid #f59e0b; padding-left: 8px;');
         break;
       case 'removed':
-        html = wrapWithHighlight(html, 'git-line-removed');
+        // This is a removal marker, keep it subtle
+        break;
         break;
       case 'modified':
-        html = wrapWithHighlight(html, 'git-line-modified');
-        break;
-      case 'format_changed':
-        html = wrapWithHighlight(html, 'git-line-modified');
+        // Already has word-level highlighting, don't add more
         break;
       case 'placeholder_add':
       case 'placeholder_remove':
-        // Placeholder already has proper styling
+        // Keep placeholder as-is
         break;
     }
     
@@ -304,18 +350,20 @@ function generateMutualHighlighting(segments, side) {
   });
 }
 
-// Wrap content with highlighting classes
-function wrapWithHighlight(html, className) {
+// Add inline highlight while preserving original formatting
+function addInlineHighlight(html, styles) {
   const parser = new DOMParser();
-  const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html');
-  const wrapper = doc.querySelector('div');
+  const doc = parser.parseFromString(html, 'text/html');
+  const element = doc.body.firstElementChild;
   
-  if (wrapper && wrapper.firstElementChild) {
-    wrapper.firstElementChild.classList.add(className);
-    return wrapper.innerHTML;
+  if (element) {
+    // Add styles while preserving existing ones
+    const existingStyle = element.getAttribute('style') || '';
+    element.setAttribute('style', existingStyle + '; ' + styles);
+    return element.outerHTML;
   }
   
-  return `<div class="${className}">${html}</div>`;
+  return html;
 }
 
 // Calculate summary statistics for mutual comparison

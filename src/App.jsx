@@ -210,86 +210,33 @@ function App() {
             {/* Legend */}
             <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
               <h4 className="text-sm font-semibold text-gray-700 mb-3">
-                Line-by-Line Comparison Legend
+                Document Comparison Legend
               </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                <div className="space-y-3">
-                  <h5 className="font-medium text-gray-700">
-                    Content Changes (Highlighted in Both Documents)
-                  </h5>
-                  <div className="flex items-center gap-2">
-                    <span className="bg-green-200 text-green-800 px-3 py-1 rounded-md border-l-4 border-green-500">
-                      ➕
-                    </span>
-                    <span className="bg-green-100 text-green-800 px-2 py-1 rounded">
-                      Added text
-                    </span>
-                    <span className="text-gray-600">
-                      New content added in modified document
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="bg-red-200 text-red-800 px-3 py-1 rounded-md border-l-4 border-red-500">
-                      ➖
-                    </span>
-                    <span className="bg-red-100 text-red-800 px-2 py-1 rounded line-through">
-                      Deleted text
-                    </span>
-                    <span className="text-gray-600">
-                      Content removed from original document
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="bg-yellow-200 text-yellow-800 px-3 py-1 rounded-md border-l-4 border-yellow-500">
-                      ✏️
-                    </span>
-                    <span className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded">
-                      Modified text
-                    </span>
-                    <span className="text-gray-600">
-                      Content changed between documents
-                    </span>
-                  </div>
+              <div className="text-sm space-y-3">
+                <div className="flex items-center gap-2">
+                  <span className="bg-yellow-100 text-yellow-800 px-3 py-1 rounded border-l-4 border-yellow-500">
+                    Added
+                  </span>
+                  <span className="text-gray-600">
+                    Yellow background - content added in modified document
+                  </span>
                 </div>
-
-                <div className="space-y-3">
-                  <h5 className="font-medium text-gray-700">
-                    Word-Level & Structural Changes
-                  </h5>
-                  <div className="flex items-center gap-2">
-                    <span className="bg-green-100 text-green-800 px-2 py-1 rounded text-xs font-mono">
-                      + word
-                    </span>
-                    <span className="text-gray-600">
-                      Individual words/phrases added
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="bg-red-100 text-red-800 px-2 py-1 rounded text-xs font-mono line-through">
-                      - word
-                    </span>
-                    <span className="text-gray-600">
-                      Individual words/phrases removed
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="bg-gray-100 text-gray-700 px-2 py-1 rounded border-2 border-dashed border-gray-400 text-xs">
-                      [Placeholder]
-                    </span>
-                    <span className="text-gray-600">
-                      Structural changes with alignment placeholders
-                    </span>
-                  </div>
+                <div className="flex items-center gap-2">
+                  <span className="bg-red-100 text-red-800 px-3 py-1 rounded border-l-4 border-red-500 line-through">
+                    Removed
+                  </span>
+                  <span className="text-gray-600">
+                    Red background with strike-through - content removed from original
+                  </span>
                 </div>
               </div>
-              <div className="mt-4 p-3 bg-indigo-50 rounded-lg border border-indigo-200">
+              <div className="mt-4 p-3 bg-blue-50 rounded-lg border border-blue-200">
                 <div className="flex items-center gap-2 text-indigo-700 text-sm">
-                  <span className="font-medium">💡 Line-by-Line Comparison:</span>
+                  <span className="font-medium">💡 Format Preservation:</span>
                 </div>
                 <div className="mt-1 text-sm text-indigo-600">
-                  Both documents show all changes with precise line-by-line highlighting.
-                  The modified document maintains its exact formatting while clearly showing
-                  what was added, removed, or changed from the original.
+                  The modified document keeps its exact original formatting, layout, and structure.
+                  Only the differences are highlighted with minimal visual indicators.
                 </div>
               </div>
             </div>
